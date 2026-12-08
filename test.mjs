@@ -1,0 +1,11 @@
+import assert from "node:assert";
+import { trace, insecureDowngrade, resolveLocation } from "./redirtrace.mjs";
+const fake = (map) => async (url) => { const r = map[url]; return new Response(null, { status: r[0], headers: r[1] ? { location: r[1] } : {} }); };
+let h = await trace("http://a.test/", { fetchImpl: fake({ "http://a.test/": [301, "https://a.test/"], "https://a.test/": [302, "/home"], "https://a.test/home": [200] }) });
+assert.deepEqual(h.map((x) => x.status), [301, 302, 200]);
+assert.equal(h[2].url, "https://a.test/home");
+h = await trace("https://l.test/a", { fetchImpl: fake({ "https://l.test/a": [302, "/b"], "https://l.test/b": [302, "/a"] }) });
+assert.equal(h.at(-1).error, "redirect loop");
+assert.equal(insecureDowngrade([{ url: "https://x/" }, { url: "http://x/" }]), true);
+assert.equal(resolveLocation("https://a.test/x/y", "../z"), "https://a.test/z");
+console.log("ok");
